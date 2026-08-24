@@ -1,0 +1,280 @@
+-- LocalScript: เมนู gg (UI โมเดิร์น + ปุ่มซ่อน/แสดงเมนู)
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+-- Variables State
+local ESP_Enabled = false
+local Aimbot_Enabled = false
+local AutoGun_Enabled = false
+local Speed_Value = 16
+local Jump_Value = 50
+local MenuVisible = true
+
+-- ==========================================
+-- 1. ระบบมองบทบาท (ESP Highlights)
+-- ==========================================
+local function updateESP()
+    for _, player in pairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+            local char = player.Character
+            local highlight = char:FindFirstChild("gg_ESP") or Instance.new("Highlight")
+            highlight.Name = "gg_ESP"
+            highlight.Adornee = char
+            highlight.Parent = char
+            highlight.Enabled = ESP_Enabled
+
+            local isMurderer = false
+            local isSheriff = false
+
+            local function checkTools(container)
+                if not container then return end
+                for _, item in pairs(container:GetChildren()) do
+                    if item:IsA("Tool") then
+                        local name = item.Name:lower()
+                        if name:find("knife") or name:find("blade") or name:find("murderer") then
+                            isMurderer = true
+                        elseif name:find("gun") or name:find("revolver") or name:find("sheriff") then
+                            isSheriff = true
+                        end
+                    end
+                end
+            end
+
+            checkTools(char)
+            checkTools(player:FindFirstChild("Backpack"))
+
+            if isMurderer then
+                highlight.FillColor = Color3.fromRGB(255, 50, 50) -- สีแดง
+                highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+            elseif isSheriff then
+                highlight.FillColor = Color3.fromRGB(50, 150, 255) -- สีน้ำเงิน
+                highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+            else
+                highlight.FillColor = Color3.fromRGB(50, 255, 50) -- สีเขียว
+                highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+            end
+        end
+    end
+end
+
+RunService.Heartbeat:Connect(function()
+    if ESP_Enabled then
+        updateESP()
+    end
+end)
+
+-- ==========================================
+-- 2. ระบบล็อคเป้าฆาตกร (Aimbot Lock)
+-- ==========================================
+RunService.RenderStepped:Connect(function()
+    if Aimbot_Enabled then
+        local targetMurderer = nil
+        for _, player in pairs(Players:GetPlayers()) do
+            if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+                local char = player.Character
+                local isMurderer = false
+
+                local function checkKnife(container)
+                    if not container then return end
+                    for _, item in pairs(container:GetChildren()) do
+                        if item:IsA("Tool") and (item.Name:lower():find("knife") or item.Name:lower():find("blade")) then
+                            isMurderer = true
+                        end
+                    end
+                end
+
+                checkKnife(char)
+                checkKnife(player:FindFirstChild("Backpack"))
+
+                if isMurderer then
+                    targetMurderer = char:FindFirstChild("HumanoidRootPart")
+                    break
+                end
+            end
+        end
+
+        if targetMurderer then
+            Camera.CFrame = CFrame.new(Camera.CFrame.Position, targetMurderer.Position)
+        end
+    end
+end)
+
+-- ==========================================
+-- 3. ระบบเก็บปืนอัตโนมัติ (Auto Pick Up Gun)
+-- ==========================================
+RunService.Heartbeat:Connect(function()
+    if AutoGun_Enabled and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+        local hrp = LocalPlayer.Character.HumanoidRootPart
+        for _, obj in pairs(workspace:GetDescendants()) do
+            if obj:IsA("Tool") and (obj.Name:lower():find("gun") or obj.Name == "GunDrop" or obj.Name:lower():find("revolver")) then
+                local handle = obj:FindFirstChild("Handle") or obj:FindFirstChildWhichIsA("BasePart")
+                if handle then
+                    handle.CFrame = hrp.CFrame
+                end
+            end
+        end
+    end
+end)
+
+-- ==========================================
+-- 4 & 5. ระบบวิ่งเร็ว / กระโดดสูง
+-- ==========================================
+RunService.Stepped:Connect(function()
+    if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+        local hum = LocalPlayer.Character.Humanoid
+        hum.WalkSpeed = Speed_Value
+        hum.JumpPower = Jump_Value
+    end
+end)
+
+-- ==========================================
+-- สร้างหน้าต่าง GUI โมเดิร์น (ชื่อ gg)
+-- ==========================================
+local ScreenGui = Instance.new("ScreenGui", LocalPlayer:WaitForChild("PlayerGui"))
+ScreenGui.Name = "gg_ModernMenu"
+ScreenGui.ResetOnSpawn = false
+
+-- ปุ่มเปิด/ปิด เมนู (ลอยอยู่บนจอ)
+local ToggleButton = Instance.new("TextButton", ScreenGui)
+ToggleButton.Size = UDim2.new(0, 100, 0, 40)
+ToggleButton.Position = UDim2.new(0.02, 0, 0.1, 0)
+ToggleButton.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+ToggleButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+ToggleButton.Text = "เปิด/ปิด เมนู"
+ToggleButton.TextSize = 14
+ToggleButton.Font = Enum.Font.GothamBold
+local ToggleCorner = Instance.new("UICorner", ToggleButton)
+ToggleCorner.CornerRadius = UDim.new(0, 8)
+
+-- ตัวหน้าต่างหลัก
+local MainFrame = Instance.new("Frame", ScreenGui)
+MainFrame.Size = UDim2.new(0, 260, 0, 360)
+MainFrame.Position = UDim2.new(0.02, 0, 0.18, 0)
+MainFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Draggable = true
+
+local MainCorner = Instance.new("UICorner", MainFrame)
+MainCorner.CornerRadius = UDim.new(0, 12)
+
+-- แถบหัวข้อ
+local Header = Instance.new("Frame", MainFrame)
+Header.Size = UDim2.new(1, 0, 0, 45)
+Header.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+local HeaderCorner = Instance.new("UICorner", Header)
+HeaderCorner.CornerRadius = UDim.new(0, 12)
+
+local Title = Instance.new("TextLabel", Header)
+Title.Size = UDim2.new(1, 0, 1, 0)
+Title.Text = "⚡ gg Menu ⚡"
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.BackgroundTransparency = 1
+Title.TextSize = 16
+Title.Font = Enum.Font.GothamBold
+
+-- Container สำหรับจัดวางปุ่ม
+local Container = Instance.new("ScrollingFrame", MainFrame)
+Container.Size = UDim2.new(1, -16, 1, -55)
+Container.Position = UDim2.new(0, 8, 0, 50)
+Container.BackgroundTransparency = 1
+Container.CanvasSize = UDim2.new(0, 0, 0, 320)
+Container.ScrollBarThickness = 4
+
+local UIList = Instance.new("UIListLayout", Container)
+UIList.SortOrder = Enum.SortOrder.LayoutOrder
+UIList.Padding = UDim.new(0, 8)
+
+-- ฟังก์ชันสร้างปุ่มกดสไตล์สวยๆ
+local function createButton(text, callback)
+    local btn = Instance.new("TextButton", Container)
+    btn.Size = UDim2.new(1, 0, 0, 40)
+    btn.BackgroundColor3 = Color3.fromRGB(45, 45, 60)
+    btn.TextColor3 = Color3.fromRGB(220, 220, 220)
+    btn.Text = text
+    btn.TextSize = 14
+    btn.Font = Enum.Font.GothamMedium
+    
+    local corner = Instance.new("UICorner", btn)
+    corner.CornerRadius = UDim.new(0, 8)
+    
+    btn.MouseButton1Click:Connect(callback)
+    return btn
+end
+
+-- ฟังก์ชันสร้างช่องกรอกข้อความ (TextBox)
+local function createTextBox(placeholder, callback)
+    local box = Instance.new("TextBox", Container)
+    box.Size = UDim2.new(1, 0, 0, 40)
+    box.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+    box.TextColor3 = Color3.fromRGB(255, 255, 255)
+    box.PlaceholderText = placeholder
+    box.PlaceholderColor3 = Color3.fromRGB(150, 150, 150)
+    box.Text = ""
+    box.TextSize = 14
+    box.Font = Enum.Font.GothamMedium
+    
+    local corner = Instance.new("UICorner", box)
+    corner.CornerRadius = UDim.new(0, 8)
+    
+    box.FocusLost:Connect(function()
+        callback(box.Text)
+    end)
+    return box
+end
+
+-- ปุ่ม ESP
+local ESPBtn = createButton("มองบทบาท: OFF", function()
+    ESP_Enabled = not ESP_Enabled
+    ESPBtn.Text = "มองบทบาท: " .. (ESP_Enabled and "ON" or "OFF")
+    ESPBtn.BackgroundColor3 = ESP_Enabled and Color3.fromRGB(50, 150, 80) or Color3.fromRGB(45, 45, 60)
+    if not ESP_Enabled then
+        for _, p in pairs(Players:GetPlayers()) do
+            if p.Character and p.Character:FindFirstChild("gg_ESP") then
+                p.Character.gg_ESP.Enabled = false
+            end
+        end
+    end
+end)
+
+-- ปุ่ม Aimbot
+local AimBtn = createButton("ล็อคเป้าฆาตกร: OFF", function()
+    Aimbot_Enabled = not Aimbot_Enabled
+    AimBtn.Text = "ล็อคเป้าฆาตกร: " .. (Aimbot_Enabled and "ON" or "OFF")
+    AimBtn.BackgroundColor3 = Aimbot_Enabled and Color3.fromRGB(50, 150, 80) or Color3.fromRGB(45, 45, 60)
+end)
+
+-- ปุ่ม Auto Gun
+local AutoGunBtn = createButton("เก็บปืนอัตโนมัติ: OFF", function()
+    AutoGun_Enabled = not AutoGun_Enabled
+    AutoGunBtn.Text = "เก็บปืนอัตโนมัติ: " .. (AutoGun_Enabled and "ON" or "OFF")
+    AutoGunBtn.BackgroundColor3 = AutoGun_Enabled and Color3.fromRGB(50, 150, 80) or Color3.fromRGB(45, 45, 60)
+end)
+
+-- ช่องปรับ Speed
+createTextBox("ปรับความเร็ว (1-300) [ปัจจุบัน: 16]", function(text)
+    local val = tonumber(text)
+    if val then
+        Speed_Value = math.clamp(val, 1, 300)
+    end
+end)
+
+-- ช่องปรับ Jump
+createTextBox("ปรับความสูงกระโดด (1-300) [ปัจจุบัน: 50]", function(text)
+    local val = tonumber(text)
+    if val then
+        Jump_Value = math.clamp(val, 1, 300)
+    end
+end)
+
+-- ระบบกดปุ่มเปิด/ปิด เมนูหลัก
+ToggleButton.MouseButton1Click:Connect(function()
+    MenuVisible = not MenuVisible
+    MainFrame.Visible = MenuVisible
+    ToggleButton.BackgroundColor3 = MenuVisible and Color3.fromRGB(35, 35, 45) or Color3.fromRGB(150, 50, 50)
+end)
